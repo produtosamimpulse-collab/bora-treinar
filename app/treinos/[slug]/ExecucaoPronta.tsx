@@ -25,6 +25,7 @@ import {
   marcarUltimoTreino,
   salvarSeriesFeitas,
   salvarTrocas,
+  zerarDadosAntigos,
 } from '../progresso-local'
 import CartaoExercicio from './CartaoExercicio'
 
@@ -78,6 +79,7 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null)
 
   useEffect(() => {
+    zerarDadosAntigos()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFeitas(lerSeriesFeitas(slug))
     marcarUltimoTreino(slug, titulo)

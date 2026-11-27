@@ -64,3 +64,17 @@ export function lerUltimoTreino(): { slug: string; titulo: string } | null {
     return null
   }
 }
+
+// Começo do zero com as fases (27/11): apaga uma vez tudo que o app tinha
+// guardado no aparelho antes delas.
+const VERSAO_LOCAL = 'fases-1'
+
+export function zerarDadosAntigos(): void {
+  try {
+    if (localStorage.getItem('bt:versao') === VERSAO_LOCAL) return
+    Object.keys(localStorage)
+      .filter((chave) => chave.startsWith('bt:'))
+      .forEach((chave) => localStorage.removeItem(chave))
+    localStorage.setItem('bt:versao', VERSAO_LOCAL)
+  } catch {}
+}

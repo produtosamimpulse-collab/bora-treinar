@@ -5,13 +5,14 @@ import Link from 'next/link'
 import { carregarFase, hojeLocal } from '@/lib/treinos-prontos/banco'
 import { FASES, faseTerminou, semanaDaFase, type EstadoFase } from '@/lib/treinos-prontos/periodizacao'
 import { NOMES_REGIOES } from '@/lib/treinos-prontos/regioes'
-import { lerUltimoTreino } from '@/app/treinos/progresso-local'
+import { lerUltimoTreino, zerarDadosAntigos } from '@/app/treinos/progresso-local'
 
 export default function PainelFase() {
   const [estado, setEstado] = useState<EstadoFase | null>(null)
   const [ultimo, setUltimo] = useState<{ slug: string; titulo: string } | null>(null)
 
   useEffect(() => {
+    zerarDadosAntigos()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUltimo(lerUltimoTreino())
     carregarFase().then(setEstado).catch(() => {})

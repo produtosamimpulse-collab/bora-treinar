@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { lerUltimoFeito } from '@/app/treinos/progresso-local'
+import { lerUltimoFeito, zerarDadosAntigos } from '@/app/treinos/progresso-local'
 
 type CartaoTreino = { slug: string; nome: string; resumo: string }
 type Bloco = { grupo: string; treinos: CartaoTreino[] }
@@ -19,6 +19,7 @@ export default function ListaTreinos({ porParte, lais }: { porParte: Bloco[]; la
   const [feitos, setFeitos] = useState<Record<string, string>>({})
 
   useEffect(() => {
+    zerarDadosAntigos()
     const todos = [...porParte, ...lais].flatMap((bloco) => bloco.treinos)
     const lidos: Record<string, string> = {}
     for (const treino of todos) {
