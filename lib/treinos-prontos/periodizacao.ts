@@ -56,10 +56,17 @@ export type EstadoFase = {
 export type RespostasFase = {
   dor: Regiao[]
   peso: 'leve' | 'no-ponto' | 'pesado'
-  dias: 'pouco' | 'medio' | 'bem'
 }
 
-export type Decisao = 'avanca' | 'segura' | 'volta'
+export type Decisao = 'avanca' | 'volta'
+
+// Uma semana de treino é fazer os 6 treinos da ficha, leve o tempo que levar.
+// Faltou um dia, continua de onde parou: a fase conta treino feito, não dia
+// do calendário.
+export const TREINOS_POR_SEMANA = 6
+
+// Ficou esse tanto de dias sem treinar, volta uma fase ao retomar.
+export const DIAS_DE_PAUSA = 14
 
 const PROXIMA: Record<Fase, Fase> = { adaptacao: 'volume', volume: 'forca', forca: 'leve', leve: 'volume' }
 const ANTERIOR: Record<Fase, Fase> = { adaptacao: 'adaptacao', volume: 'adaptacao', forca: 'volume', leve: 'volume' }
@@ -76,24 +83,28 @@ export function estadoInicial(hoje: string): EstadoFase {
   return { fase: 'adaptacao', inicio: hoje, rodada: 0, ciclo: 0, regioesDor: [] }
 }
 
-export function semanaDaFase(estado: EstadoFase, hoje: string): number {
-  const semana = Math.floor(Math.max(0, diasEntre(estado.inicio, hoje)) / 7) + 1
-  return Math.min(semana, FASES[estado.fase].semanas)
+export function treinosDaFase(fase: Fase): number {
+  return FASES[fase].semanas * TREINOS_POR_SEMANA
 }
 
-export function faseTerminou(estado: EstadoFase, hoje: string): boolean {
-  return diasEntre(estado.inicio, hoje) >= FASES[estado.fase].semanas * 7
+// feitos = treinos concluídos desde o começo da fase.
+export function semanaDaFase(estado: EstadoFase, feitos: number): { semana: number; feitosNaSemana: number } {
+  const total = treinosDaFase(estado.fase)
+  if (feitos >= total) return { semana: FASES[estado.fase].semanas, feitosNaSemana: TREINOS_POR_SEMANA }
+  return { semana: Math.floor(feitos / TREINOS_POR_SEMANA) + 1, feitosNaSemana: feitos % TREINOS_POR_SEMANA }
+}
+
+export function faseTerminou(estado: EstadoFase, feitos: number): boolean {
+  return feitos >= treinosDaFase(estado.fase)
 }
 
 export function decidir(respostas: RespostasFase): Decisao {
-  if (respostas.dor.length > 0 || respostas.peso === 'pesado') return 'volta'
-  if (respostas.dias === 'pouco') return 'segura'
-  return 'avanca'
+  return respostas.dor.length > 0 || respostas.peso === 'pesado' ? 'volta' : 'avanca'
 }
 
 export function proximoEstado(estado: EstadoFase, respostas: RespostasFase, hoje: string): EstadoFase {
   const decisao = estado.fase === 'leve' ? 'avanca' : decidir(respostas)
-  const fase = decisao === 'avanca' ? PROXIMA[estado.fase] : decisao === 'volta' ? ANTERIOR[estado.fase] : estado.fase
+  const fase = decisao === 'avanca' ? PROXIMA[estado.fase] : ANTERIOR[estado.fase]
   const ciclo = estado.fase === 'leve' ? estado.ciclo + 1 : estado.ciclo
   return { fase, inicio: hoje, rodada: estado.rodada + 1, ciclo, regioesDor: respostas.dor }
 }
@@ -101,7 +112,22 @@ export function proximoEstado(estado: EstadoFase, respostas: RespostasFase, hoje
 // A semana leve não tem perguntas: acabou, o próximo ciclo começa sozinho
 // mantendo as dores que a pessoa já tinha contado.
 export function passarSemanaLeve(estado: EstadoFase, hoje: string): EstadoFase {
-  return proximoEstado(estado, { dor: estado.regioesDor, peso: 'no-ponto', dias: 'bem' }, hoje)
+  return proximoEstado(estado, { dor: estado.regioesDor, peso: 'no-ponto' }, hoje)
+}
+
+// Depois de DIAS_DE_PAUSA sem treinar (contando do último treino ou do
+// começo da fase, o que for mais recente), recomeça uma fase atrás. Como a
+// fase recomeça hoje, isso acontece uma vez só por pausa.
+export function voltarDePausa(estado: EstadoFase, ultimoTreino: string | null, hoje: string): EstadoFase | null {
+  const referencia = ultimoTreino && ultimoTreino > estado.inicio ? ultimoTreino : estado.inicio
+  if (diasEntre(referencia, hoje) < DIAS_DE_PAUSA) return null
+  return { ...estado, fase: ANTERIOR[estado.fase], inicio: hoje }
+}
+
+// Próximo da sequência A → F, depois do último treino da semana concluído.
+export function proximoTreino(ordem: string[], ultimo: string | null): string {
+  const i = ultimo ? ordem.indexOf(ultimo) : -1
+  return ordem[(i + 1) % ordem.length]
 }
 
 export function usaCarga(item: ItemTreino): boolean {

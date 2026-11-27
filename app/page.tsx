@@ -1,6 +1,5 @@
 import { ORDEM_LAIS, ORDEM_SEMANA, agruparTreinos, resumoDoTreino } from '@/lib/treinos-prontos'
 import ListaTreinos from './ListaTreinos'
-import PainelFase from './PainelFase'
 
 function blocos(colecao: 'semana' | 'lais', ordem: string[]) {
   return agruparTreinos(colecao, ordem).map((bloco) => ({
@@ -18,7 +17,6 @@ export default function Home() {
         </h1>
       </header>
 
-      <PainelFase />
       <ListaTreinos semana={blocos('semana', ORDEM_SEMANA)} lais={blocos('lais', ORDEM_LAIS)} />
     </main>
   )

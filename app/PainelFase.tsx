@@ -1,29 +1,15 @@
-'use client'
-
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { carregarFase, hojeLocal } from '@/lib/treinos-prontos/banco'
-import { FASES, faseTerminou, semanaDaFase, type EstadoFase } from '@/lib/treinos-prontos/periodizacao'
+import { FASES, faseTerminou, semanaDaFase, TREINOS_POR_SEMANA } from '@/lib/treinos-prontos/periodizacao'
+import type { Progresso } from '@/lib/treinos-prontos/banco'
 import { NOMES_REGIOES } from '@/lib/treinos-prontos/regioes'
-import { lerUltimoTreino, zerarDadosAntigos } from '@/app/treinos/progresso-local'
 
-export default function PainelFase() {
-  const [estado, setEstado] = useState<EstadoFase | null>(null)
-  const [ultimo, setUltimo] = useState<{ slug: string; titulo: string } | null>(null)
+export default function PainelFase({ progresso, nomeDoProximo }: { progresso: Progresso | null; nomeDoProximo?: string }) {
+  if (!progresso) return <div className="mb-6 min-h-20" />
 
-  useEffect(() => {
-    zerarDadosAntigos()
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUltimo(lerUltimoTreino())
-    carregarFase().then(setEstado).catch(() => {})
-  }, [])
-
-  if (!estado) return <div className="mb-6 min-h-20" />
-
-  const hoje = hojeLocal()
+  const { estado, feitos, proximo } = progresso
   const config = FASES[estado.fase]
-  const terminou = estado.fase !== 'leve' && faseTerminou(estado, hoje)
-  const semana = semanaDaFase(estado, hoje)
+  const terminou = estado.fase !== 'leve' && faseTerminou(estado, feitos)
+  const { semana, feitosNaSemana } = semanaDaFase(estado, feitos)
 
   return (
     <section className="mb-6 space-y-3">
@@ -31,44 +17,46 @@ export default function PainelFase() {
         <p className="text-xs font-semibold uppercase tracking-widest text-foreground/60">Ciclo {estado.ciclo + 1} · fase atual</p>
         <p className="mt-1 font-display text-2xl uppercase leading-none">{config.nome}</p>
         <p className="mt-1 text-xs text-foreground/70">
-          Semana {semana} de {config.semanas} · principal {config.principal.series} x {config.principal.repeticoes} ·{' '}
-          {config.principal.esforco}
+          Semana de treino {semana} de {config.semanas} · {feitosNaSemana} de {TREINOS_POR_SEMANA} treinos feitos
         </p>
         <div className="mt-3 flex gap-1">
-          {Array.from({ length: config.semanas }, (_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i < semana ? 'bg-brand' : 'bg-background'}`} />
+          {Array.from({ length: TREINOS_POR_SEMANA }, (_, i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i < feitosNaSemana ? 'bg-brand' : 'bg-background'}`} />
           ))}
         </div>
+        <p className="mt-2 text-xs text-foreground/60">
+          Principal {config.principal.series} x {config.principal.repeticoes} · {config.principal.esforco}
+        </p>
         {estado.regioesDor.length > 0 && (
-          <p className="mt-3 text-xs font-medium">
+          <p className="mt-2 text-xs font-medium">
             Poupando: {estado.regioesDor.map((r) => NOMES_REGIOES[r].toLowerCase()).join(', ')}
           </p>
         )}
       </div>
 
-      {terminou && (
+      {terminou ? (
         <Link
           href="/fase"
           prefetch={false}
           className="flex min-h-11 items-center justify-between rounded-2xl border border-black bg-brand px-4 py-4 text-sm font-semibold text-black"
         >
-          Fase concluída! Responda 3 perguntas
+          Fase concluída! Responda 2 perguntas
           <span aria-hidden>→</span>
         </Link>
-      )}
-
-      {ultimo && (
-        <Link
-          href={`/treinos/${ultimo.slug}`}
-          prefetch={false}
-          className="flex min-h-11 items-center justify-between rounded-2xl border border-border-subtle px-4 py-3 text-sm"
-        >
-          <span>
-            <span className="text-foreground/60">Continuar: </span>
-            <span className="font-semibold">{ultimo.titulo}</span>
-          </span>
-          <span aria-hidden>→</span>
-        </Link>
+      ) : (
+        nomeDoProximo && (
+          <Link
+            href={`/treinos/${proximo}`}
+            prefetch={false}
+            className="flex min-h-11 items-center justify-between rounded-2xl border border-black bg-brand px-4 py-4 text-sm text-black"
+          >
+            <span>
+              <span>Próximo: </span>
+              <span className="font-semibold">{nomeDoProximo}</span>
+            </span>
+            <span aria-hidden>→</span>
+          </Link>
+        )
       )}
     </section>
   )

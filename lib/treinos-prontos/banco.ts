@@ -1,5 +1,13 @@
 import { createBrowserSupabaseClient } from '@/lib/supabase/client'
-import { estadoInicial, passarSemanaLeve, faseTerminou, type EstadoFase } from './periodizacao'
+import { TODOS_OS_TREINOS } from './index'
+import {
+  estadoInicial,
+  faseTerminou,
+  passarSemanaLeve,
+  proximoTreino,
+  voltarDePausa,
+  type EstadoFase,
+} from './periodizacao'
 import type { Regiao } from './regioes'
 
 export function hojeLocal(): string {
@@ -34,30 +42,61 @@ export async function salvarFase(estado: EstadoFase): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
-// Lê a fase da pessoa. Na primeira vez cria a adaptação começando hoje, e se
-// a semana leve já acabou, passa sozinho pro próximo ciclo.
-export async function carregarFase(): Promise<EstadoFase> {
+export const ORDEM_DA_SEMANA = TODOS_OS_TREINOS.filter((t) => t.colecao === 'semana').map((t) => t.slug)
+
+export type Progresso = {
+  estado: EstadoFase
+  feitos: number
+  proximo: string
+}
+
+type LinhaTreino = { treino_slug: string; data: string; created_at: string }
+
+// Lê a fase e os treinos feitos. Na primeira vez cria a adaptação começando
+// hoje; depois de uma pausa longa recua uma fase; e quando a semana leve
+// fecha os 6 treinos, passa sozinho pro próximo ciclo.
+export async function carregarFase(): Promise<Progresso> {
   const hoje = hojeLocal()
   const supabase = createBrowserSupabaseClient()
-  const { data, error } = await supabase
-    .from('bt_fase')
-    .select('fase, inicio, rodada, ciclo, regioes_dor')
-    .maybeSingle<LinhaFase>()
+  const [fase, treinos] = await Promise.all([
+    supabase.from('bt_fase').select('fase, inicio, rodada, ciclo, regioes_dor').maybeSingle<LinhaFase>(),
+    supabase.from('bt_treino').select('treino_slug, data, created_at').order('created_at', { ascending: false }).limit(400),
+  ])
+  if (fase.error) throw new Error(fase.error.message)
+  if (treinos.error) throw new Error(treinos.error.message)
+
+  const lista = (treinos.data ?? []) as LinhaTreino[]
+  const daSemana = lista.filter((t) => ORDEM_DA_SEMANA.includes(t.treino_slug))
+  const proximo = proximoTreino(ORDEM_DA_SEMANA, daSemana[0]?.treino_slug ?? null)
+
+  let estado = fase.data ? deLinha(fase.data) : estadoInicial(hoje)
+  let mudou = !fase.data
+
+  const depoisDaPausa = fase.data ? voltarDePausa(estado, lista[0]?.data ?? null, hoje) : null
+  if (depoisDaPausa) {
+    estado = depoisDaPausa
+    mudou = true
+  }
+
+  let feitos = daSemana.filter((t) => t.data >= estado.inicio).length
+  if (estado.fase === 'leve' && faseTerminou(estado, feitos)) {
+    estado = passarSemanaLeve(estado, hoje)
+    feitos = 0
+    mudou = true
+  }
+
+  if (mudou) await salvarFase(estado)
+  return { estado, feitos, proximo }
+}
+
+export async function marcarTreinoFeito(slug: string): Promise<void> {
+  const userId = await usuarioId()
+  if (!userId) return
+  const supabase = createBrowserSupabaseClient()
+  const { error } = await supabase
+    .from('bt_treino')
+    .upsert({ user_id: userId, treino_slug: slug, data: hojeLocal() }, { onConflict: 'user_id,treino_slug,data', ignoreDuplicates: true })
   if (error) throw new Error(error.message)
-
-  if (!data) {
-    const inicial = estadoInicial(hoje)
-    await salvarFase(inicial)
-    return inicial
-  }
-
-  const estado = deLinha(data)
-  if (estado.fase === 'leve' && faseTerminou(estado, hoje)) {
-    const proximo = passarSemanaLeve(estado, hoje)
-    await salvarFase(proximo)
-    return proximo
-  }
-  return estado
 }
 
 export type UltimaCarga = { cargaKg: number; completou: boolean }

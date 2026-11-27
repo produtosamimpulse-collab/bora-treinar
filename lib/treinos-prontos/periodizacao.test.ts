@@ -10,10 +10,12 @@ import {
   forcaRegiao,
   passarSemanaLeve,
   proximoEstado,
+  proximoTreino,
   semanaDaFase,
   sugerirCarga,
   variarPrincipais,
   variarTreino,
+  voltarDePausa,
   VARIACOES_PRINCIPAIS,
   type RespostasFase,
 } from './periodizacao'
@@ -21,30 +23,32 @@ import {
 const peito = buscarTreino('d-peito-ombro-triceps')!
 
 describe('fases', () => {
-  it('começa na adaptação, semana 1', () => {
+  it('a semana de treino é fazer os 6 treinos, não 7 dias do calendário', () => {
     const estado = estadoInicial('2026-11-27')
-    expect(estado.fase).toBe('adaptacao')
-    expect(semanaDaFase(estado, '2026-11-27')).toBe(1)
-    expect(semanaDaFase(estado, '2026-12-04')).toBe(2)
-    expect(semanaDaFase(estado, '2027-02-01')).toBe(4)
+    expect(semanaDaFase(estado, 0)).toEqual({ semana: 1, feitosNaSemana: 0 })
+    expect(semanaDaFase(estado, 5)).toEqual({ semana: 1, feitosNaSemana: 5 })
+    expect(semanaDaFase(estado, 6)).toEqual({ semana: 2, feitosNaSemana: 0 })
+    expect(semanaDaFase(estado, 23)).toEqual({ semana: 4, feitosNaSemana: 5 })
+    expect(semanaDaFase(estado, 30)).toEqual({ semana: 4, feitosNaSemana: 6 })
   })
 
-  it('a fase termina depois das semanas dela', () => {
+  it('a fase só termina com os 24 treinos feitos (6 na semana leve)', () => {
     const estado = estadoInicial('2026-11-01')
-    expect(faseTerminou(estado, '2026-11-28')).toBe(false)
-    expect(faseTerminou(estado, '2026-11-29')).toBe(true)
+    expect(faseTerminou(estado, 23)).toBe(false)
+    expect(faseTerminou(estado, 24)).toBe(true)
+    expect(faseTerminou({ ...estado, fase: 'leve' }, 5)).toBe(false)
+    expect(faseTerminou({ ...estado, fase: 'leve' }, 6)).toBe(true)
   })
 
-  it('decide pelas respostas', () => {
-    expect(decidir({ dor: [], peso: 'no-ponto', dias: 'bem' })).toBe('avanca')
-    expect(decidir({ dor: [], peso: 'leve', dias: 'medio' })).toBe('avanca')
-    expect(decidir({ dor: [], peso: 'no-ponto', dias: 'pouco' })).toBe('segura')
-    expect(decidir({ dor: ['joelho'], peso: 'no-ponto', dias: 'bem' })).toBe('volta')
-    expect(decidir({ dor: [], peso: 'pesado', dias: 'bem' })).toBe('volta')
+  it('decide pela dor e pelo peso', () => {
+    expect(decidir({ dor: [], peso: 'no-ponto' })).toBe('avanca')
+    expect(decidir({ dor: [], peso: 'leve' })).toBe('avanca')
+    expect(decidir({ dor: ['joelho'], peso: 'no-ponto' })).toBe('volta')
+    expect(decidir({ dor: [], peso: 'pesado' })).toBe('volta')
   })
 
   it('segue adaptação, volume, força, semana leve e volta pro volume', () => {
-    const ok: RespostasFase = { dor: [], peso: 'no-ponto', dias: 'bem' }
+    const ok: RespostasFase = { dor: [], peso: 'no-ponto' }
     let estado = estadoInicial('2026-01-01')
     estado = proximoEstado(estado, ok, '2026-02-01')
     expect(estado.fase).toBe('volume')
@@ -61,14 +65,49 @@ describe('fases', () => {
 
   it('com dor volta uma fase e guarda a região', () => {
     const estado = { fase: 'forca' as const, inicio: '2026-01-01', rodada: 2, ciclo: 0, regioesDor: [] }
-    const novo = proximoEstado(estado, { dor: ['ombro'], peso: 'no-ponto', dias: 'bem' }, '2026-02-01')
+    const novo = proximoEstado(estado, { dor: ['ombro'], peso: 'no-ponto' }, '2026-02-01')
     expect(novo.fase).toBe('volume')
     expect(novo.regioesDor).toEqual(['ombro'])
   })
 
   it('na adaptação, voltar é ficar na adaptação', () => {
-    const novo = proximoEstado(estadoInicial('2026-01-01'), { dor: [], peso: 'pesado', dias: 'bem' }, '2026-02-01')
+    const novo = proximoEstado(estadoInicial('2026-01-01'), { dor: [], peso: 'pesado' }, '2026-02-01')
     expect(novo.fase).toBe('adaptacao')
+  })
+})
+
+describe('pausa longa', () => {
+  const forca = { fase: 'forca' as const, inicio: '2026-03-01', rodada: 2, ciclo: 0, regioesDor: [] }
+
+  it('menos de 14 dias parada não muda nada', () => {
+    expect(voltarDePausa(forca, '2026-03-10', '2026-03-23')).toBeNull()
+  })
+
+  it('14 dias ou mais sem treinar recomeça uma fase atrás, a partir de hoje', () => {
+    expect(voltarDePausa(forca, '2026-03-10', '2026-03-24')).toEqual({ ...forca, fase: 'volume', inicio: '2026-03-24' })
+  })
+
+  it('conta do começo da fase se o último treino foi antes dela', () => {
+    expect(voltarDePausa(forca, '2026-02-01', '2026-03-10')).toBeNull()
+    expect(voltarDePausa(forca, null, '2026-03-15')?.fase).toBe('volume')
+  })
+
+  it('acontece uma vez só: depois de voltar, a fase começa hoje', () => {
+    const voltou = voltarDePausa(forca, '2026-03-10', '2026-03-24')!
+    expect(voltarDePausa(voltou, '2026-03-10', '2026-03-24')).toBeNull()
+  })
+})
+
+describe('próximo treino', () => {
+  const ordem = ['a', 'b', 'c', 'd', 'e', 'f']
+
+  it('sem nenhum treino começa pelo A', () => {
+    expect(proximoTreino(ordem, null)).toBe('a')
+  })
+
+  it('segue a sequência e depois do F volta pro A', () => {
+    expect(proximoTreino(ordem, 'a')).toBe('b')
+    expect(proximoTreino(ordem, 'f')).toBe('a')
   })
 })
 

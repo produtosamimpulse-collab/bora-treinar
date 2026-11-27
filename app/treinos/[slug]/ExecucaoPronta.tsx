@@ -18,7 +18,7 @@ import {
   variarTreino,
   type EstadoFase,
 } from '@/lib/treinos-prontos/periodizacao'
-import { carregarCargas, carregarFase, hojeLocal, salvarCarga, type UltimaCarga } from '@/lib/treinos-prontos/banco'
+import { carregarCargas, carregarFase, hojeLocal, marcarTreinoFeito, salvarCarga, type UltimaCarga } from '@/lib/treinos-prontos/banco'
 import {
   lerSeriesFeitas,
   lerTrocas,
@@ -66,6 +66,7 @@ function montarTreino(base: ItemTreino[], colecao: Props['colecao'], estado: Est
 
 export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
   const [estado, setEstado] = useState<EstadoFase | null>(null)
+  const [feitosNaFase, setFeitosNaFase] = useState(0)
   const [feitas, setFeitas] = useState<Record<number, number>>({})
   const [trocas, setTrocas] = useState<Record<number, string>>({})
   const [cargas, setCargas] = useState<Record<number, string>>({})
@@ -86,10 +87,11 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
     setFeitas(lerSeriesFeitas(slug))
     marcarUltimoTreino(slug, titulo)
     carregarFase()
-      .catch(() => estadoInicial(hojeLocal()))
+      .catch(() => ({ estado: estadoInicial(hojeLocal()), feitos: 0 }))
       .then((lido) => {
-        setEstado(lido)
-        setTrocas(lerTrocas(`${slug}:${lido.rodada}`))
+        setEstado(lido.estado)
+        setFeitosNaFase(lido.feitos)
+        setTrocas(lerTrocas(`${slug}:${lido.estado.rodada}`))
       })
   }, [slug, titulo])
 
@@ -206,6 +208,7 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
 
   function concluir() {
     marcarFeito(slug)
+    marcarTreinoFeito(slug).catch(() => {})
     setDescanso(null)
     setConcluido(true)
   }
@@ -268,7 +271,7 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
       <h1 className="mt-2 break-words font-display text-3xl uppercase leading-tight">{titulo}</h1>
       {colecao === 'semana' && (
         <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-foreground/60">
-          Fase {FASES[estado.fase].nome} · semana {semanaDaFase(estado, hojeLocal())} de {FASES[estado.fase].semanas}
+          Fase {FASES[estado.fase].nome} · semana de treino {semanaDaFase(estado, feitosNaFase).semana} de {FASES[estado.fase].semanas}
         </p>
       )}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface">

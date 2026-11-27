@@ -4,19 +4,13 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { carregarFase, hojeLocal, salvarFase } from '@/lib/treinos-prontos/banco'
-import { FASES, decidir, proximoEstado, type EstadoFase, type RespostasFase } from '@/lib/treinos-prontos/periodizacao'
+import { FASES, decidir, faseTerminou, proximoEstado, treinosDaFase, type EstadoFase, type RespostasFase } from '@/lib/treinos-prontos/periodizacao'
 import { NOMES_REGIOES, type Regiao } from '@/lib/treinos-prontos/regioes'
 
 const PESOS: Array<{ id: RespostasFase['peso']; rotulo: string }> = [
   { id: 'leve', rotulo: 'Leve' },
   { id: 'no-ponto', rotulo: 'No ponto' },
   { id: 'pesado', rotulo: 'Pesado demais' },
-]
-
-const DIAS: Array<{ id: RespostasFase['dias']; rotulo: string }> = [
-  { id: 'pouco', rotulo: '0 a 1' },
-  { id: 'medio', rotulo: '2 a 3' },
-  { id: 'bem', rotulo: '4 ou mais' },
 ]
 
 const REGIOES = Object.keys(NOMES_REGIOES) as Regiao[]
@@ -41,21 +35,22 @@ export default function FasePage() {
   const [comDor, setComDor] = useState<boolean | null>(null)
   const [dor, setDor] = useState<Regiao[]>([])
   const [peso, setPeso] = useState<RespostasFase['peso'] | null>(null)
-  const [dias, setDias] = useState<RespostasFase['dias'] | null>(null)
+  const [feitos, setFeitos] = useState(0)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
     carregarFase()
       .then((lido) => {
-        setEstado(lido)
-        if (lido.regioesDor.length > 0) setDor(lido.regioesDor)
+        setEstado(lido.estado)
+        setFeitos(lido.feitos)
+        if (lido.estado.regioesDor.length > 0) setDor(lido.estado.regioesDor)
       })
       .catch(() => setErro('Não deu pra carregar sua fase. Tente de novo.'))
   }, [])
 
   const respostas: RespostasFase | null =
-    comDor !== null && peso && dias && (!comDor || dor.length > 0) ? { dor: comDor ? dor : [], peso, dias } : null
+    comDor !== null && peso && (!comDor || dor.length > 0) ? { dor: comDor ? dor : [], peso } : null
 
   async function confirmar() {
     if (!estado || !respostas) return
@@ -72,6 +67,18 @@ export default function FasePage() {
 
   const proxima = estado && respostas ? FASES[proximoEstado(estado, respostas, hojeLocal()).fase].nome : null
   const decisao = respostas ? decidir(respostas) : null
+
+  if (estado && !faseTerminou(estado, feitos)) {
+    return (
+      <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 pb-12 pt-6 text-foreground sm:px-8">
+        <Link href="/" className="text-xs text-foreground/60 underline underline-offset-4">
+          ← Treinos
+        </Link>
+        <h1 className="mt-2 font-display text-3xl uppercase leading-tight">Fase {FASES[estado.fase].nome}</h1>
+        <p className="mt-6 text-sm">Faltam {treinosDaFase(estado.fase) - feitos} treinos pra fechar a fase.</p>
+      </main>
+    )
+  }
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 pb-12 pt-6 text-foreground sm:px-8">
@@ -118,21 +125,9 @@ export default function FasePage() {
         </div>
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold">Quantos dias por semana você treinou?</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {DIAS.map((d) => (
-            <Opcao key={d.id} ativo={dias === d.id} onClick={() => setDias(d.id)}>
-              {d.rotulo}
-            </Opcao>
-          ))}
-        </div>
-      </section>
-
       {proxima && decisao && (
         <p className="mt-8 text-sm">
           Próxima fase: <span className="font-semibold">{proxima}</span>
-          {decisao === 'segura' && ' (repete pra firmar)'}
           {decisao === 'volta' && ' (um passo atrás pra recuperar)'}
         </p>
       )}
