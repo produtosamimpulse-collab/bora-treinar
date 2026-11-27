@@ -1,15 +1,15 @@
 import { EXERCICIOS } from './exercicios'
 import { TREINOS_LAIS } from './treinos-lais'
-import { TREINOS_POR_PARTE } from './treinos-por-parte'
+import { TREINOS_SEMANA } from './treinos-semana'
 import type { Treino } from './tipos'
 
 export type { Exercicio, ItemTreino, Treino } from './tipos'
 export { EXERCICIOS }
 
-export const ORDEM_POR_PARTE = ['Superiores', 'Inferiores', 'Glúteo', 'Abdômen', 'Cardio']
+export const ORDEM_SEMANA = ['Sua semana']
 export const ORDEM_LAIS = ['Iniciante', 'Adaptação', 'Intermediário', 'Detox']
 
-export const TODOS_OS_TREINOS: Treino[] = [...TREINOS_POR_PARTE, ...TREINOS_LAIS]
+export const TODOS_OS_TREINOS: Treino[] = [...TREINOS_SEMANA, ...TREINOS_LAIS]
 
 export function buscarTreino(slug: string): Treino | undefined {
   return TODOS_OS_TREINOS.find((treino) => treino.slug === slug)

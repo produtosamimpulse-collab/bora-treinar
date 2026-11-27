@@ -98,4 +98,10 @@ export const EXERCICIOS: Record<string, Exercicio> = {
   'elevacao-de-pernas-suspensa': { nome: "Elevação de pernas suspensa", grupo: 'abdomen', midia: '/api/exercises/7c881204-49a3-4e33-ade8-f816152f22e0/gif' },
   'crunch-na-polia': { nome: "Crunch ajoelhado na polia", grupo: 'abdomen', midia: '/api/exercises/bf679c4c-a145-412c-8230-2c73c9bd8234/gif' },
   'crunch-na-maquina': { nome: "Crunch sentado na máquina", grupo: 'abdomen', midia: '/api/exercises/40d8585a-7493-4290-9e08-163d095bce10/gif' },
+  'agachamento-bulgaro-no-smith': { nome: "Agachamento búlgaro no Smith", grupo: 'quadriceps', midia: '/api/exercises/85ca2000-5550-45d9-97df-0e651b5bb464/gif' },
+  'crucifixo-inverso-com-halter': { nome: "Crucifixo inverso com halter (com apoio)", grupo: 'ombro', midia: '/api/exercises/3e321086-2cdb-4478-932e-f2b8907e5830/gif' },
+  'desenvolvimento-no-smith': { nome: "Desenvolvimento sentado no Smith", grupo: 'ombro', midia: '/api/exercises/413b2b65-c213-428c-9612-077191f84254/gif' },
+  'panturrilha-no-leg-press': { nome: "Panturrilha no leg press", grupo: 'panturrilha', midia: '/api/exercises/03d6b056-8408-435f-86d1-ecc48cc57f82/gif' },
+  'subida-no-step-com-halter': { nome: "Subida no step com halter", grupo: 'gluteo', midia: '/api/exercises/9f93a975-5c9d-40a3-b626-ef007430dea9/gif' },
+  'terra-sumo-com-barra': { nome: "Levantamento terra sumô com barra", grupo: 'gluteo', midia: '/api/exercises/40eebe63-c9b8-4e78-b625-ba6dd904f8a7/gif' },
 }

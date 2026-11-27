@@ -6,20 +6,43 @@ import type { ItemTreino } from './tipos'
 
 export type Fase = 'adaptacao' | 'volume' | 'forca' | 'leve'
 
+export type Prescricao = { series: number; repeticoes: string; esforco: string; descansoSegundos: number }
+
 export type ConfigFase = {
   nome: string
   semanas: number
-  series: number
-  repeticoes: string
-  esforco: string
-  descansoSegundos: number
+  principal: Prescricao
+  complementar: Prescricao
 }
 
+// O principal (o exercício pesado do começo) segue a fase: mais repetição na
+// adaptação, menos e mais pesado na força. Os complementares ficam sempre na
+// faixa de 12, que é onde exercício isolado rende.
 export const FASES: Record<Fase, ConfigFase> = {
-  adaptacao: { nome: 'Adaptação', semanas: 4, series: 3, repeticoes: '12', esforco: '70% de esforço', descansoSegundos: 30 },
-  volume: { nome: 'Volume', semanas: 4, series: 4, repeticoes: '12', esforco: '80% de esforço', descansoSegundos: 45 },
-  forca: { nome: 'Força', semanas: 4, series: 4, repeticoes: '8', esforco: '85% de esforço', descansoSegundos: 75 },
-  leve: { nome: 'Semana leve', semanas: 1, series: 3, repeticoes: '12', esforco: '60% de esforço', descansoSegundos: 30 },
+  adaptacao: {
+    nome: 'Adaptação',
+    semanas: 4,
+    principal: { series: 3, repeticoes: '12', esforco: '70% de esforço', descansoSegundos: 60 },
+    complementar: { series: 3, repeticoes: '12', esforco: '70% de esforço', descansoSegundos: 40 },
+  },
+  volume: {
+    nome: 'Volume',
+    semanas: 4,
+    principal: { series: 4, repeticoes: '10', esforco: '80% de esforço', descansoSegundos: 75 },
+    complementar: { series: 3, repeticoes: '12', esforco: '80% de esforço', descansoSegundos: 45 },
+  },
+  forca: {
+    nome: 'Força',
+    semanas: 4,
+    principal: { series: 4, repeticoes: '8', esforco: '85% de esforço', descansoSegundos: 90 },
+    complementar: { series: 3, repeticoes: '10', esforco: '80% de esforço', descansoSegundos: 60 },
+  },
+  leve: {
+    nome: 'Semana leve',
+    semanas: 1,
+    principal: { series: 2, repeticoes: '12', esforco: '60% de esforço', descansoSegundos: 60 },
+    complementar: { series: 2, repeticoes: '12', esforco: '60% de esforço', descansoSegundos: 40 },
+  },
 }
 
 export type EstadoFase = {
@@ -87,26 +110,31 @@ function entraNaFase(item: ItemTreino): boolean {
   return item.series > 1 && usaCarga(item)
 }
 
-export function aplicarFase(itens: ItemTreino[], fase: Fase): ItemTreino[] {
-  const config = FASES[fase]
-  return itens.map((item) =>
-    entraNaFase(item)
-      ? {
-          ...item,
-          series: config.series,
-          repeticoes: item.repeticoes === '12' ? config.repeticoes : item.repeticoes,
-          carga: config.esforco,
-          descansoSegundos: config.descansoSegundos,
-        }
-      : item
-  )
+// Troca só o número de repetições que segue o padrão de 12 da ficha
+// ("12" ou "12 cada perna"); 15 e 20 são de propósito e ficam.
+function trocarRepeticoes(repeticoes: string, nova: string): string {
+  return /^12( |$)/.test(repeticoes) ? repeticoes.replace(/^12/, nova) : repeticoes
 }
 
-// A cada fase nova troca 2 exercícios do treino por outros do mesmo músculo,
-// sempre do mesmo jeito pra mesma rodada (abrir o treino duas vezes mostra
-// o mesmo treino).
+export function aplicarFase(itens: ItemTreino[], fase: Fase): ItemTreino[] {
+  return itens.map((item) => {
+    if (!entraNaFase(item)) return item
+    const p = item.principal ? FASES[fase].principal : FASES[fase].complementar
+    return {
+      ...item,
+      series: p.series,
+      repeticoes: trocarRepeticoes(item.repeticoes, p.repeticoes),
+      carga: p.esforco,
+      descansoSegundos: p.descansoSegundos,
+    }
+  })
+}
+
+// A cada fase nova troca 2 exercícios complementares por outros do mesmo
+// músculo. O principal fica, pra dar pra ver a carga subindo. A mesma rodada
+// dá sempre o mesmo treino.
 export function variarTreino(itens: ItemTreino[], rodada: number): ItemTreino[] {
-  const candidatos = itens.map((item, i) => (entraNaFase(item) ? i : -1)).filter((i) => i >= 0)
+  const candidatos = itens.map((item, i) => (entraNaFase(item) && !item.principal ? i : -1)).filter((i) => i >= 0)
   if (rodada <= 0 || candidatos.length === 0) return itens
 
   const resultado = [...itens]

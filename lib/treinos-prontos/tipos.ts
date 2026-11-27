@@ -12,12 +12,14 @@ export type ItemTreino = {
   descansoSegundos: number
   observacao?: string
   combinado?: number
+  principal?: boolean
 }
 
 export type Treino = {
   slug: string
   nome: string
-  colecao: 'parte' | 'lais'
+  colecao: 'semana' | 'lais'
   grupo: string
+  dia?: string
   itens: ItemTreino[]
 }

@@ -16,7 +16,7 @@ import {
   type RespostasFase,
 } from './periodizacao'
 
-const peito = buscarTreino('superiores-peito')!
+const peito = buscarTreino('d-peito-ombro-triceps')!
 
 describe('fases', () => {
   it('começa na adaptação, semana 1', () => {
@@ -70,25 +70,38 @@ describe('fases', () => {
 })
 
 describe('prescrição da fase', () => {
-  it('muda séries, repetições, esforço e descanso dos exercícios de força', () => {
-    const forca = aplicarFase(peito.itens, 'forca')
-    const supino = forca.find((i) => i.exercicio === 'supino-reto-com-halteres')!
-    expect(supino).toMatchObject({ series: 4, repeticoes: '8', carga: '85% de esforço', descansoSegundos: 75 })
-    const adaptacao = aplicarFase(peito.itens, 'adaptacao').find((i) => i.exercicio === 'supino-reto-com-halteres')!
-    expect(adaptacao).toMatchObject({ series: 3, repeticoes: '12', carga: '70% de esforço', descansoSegundos: 30 })
+  it('o principal segue a fase', () => {
+    const forca = aplicarFase(peito.itens, 'forca')[0]
+    expect(forca).toMatchObject({ series: 4, repeticoes: '8', carga: '85% de esforço', descansoSegundos: 90 })
+    const adaptacao = aplicarFase(peito.itens, 'adaptacao')[0]
+    expect(adaptacao).toMatchObject({ series: 3, repeticoes: '12', carga: '70% de esforço' })
   })
 
-  it('não mexe no aquecimento nem em repetição diferente de 12', () => {
+  it('o complementar fica perto de 12 e mantém o "cada braço"', () => {
     const forca = aplicarFase(peito.itens, 'forca')
-    expect(forca[0]).toEqual(peito.itens[0])
-    const flexao = forca.find((i) => i.exercicio === 'flexao-de-bracos-com-joelhos-apoiados')!
-    expect(flexao.repeticoes).toBe('15')
+    const coice = forca.find((i) => i.exercicio === 'triceps-coice-com-halteres')!
+    expect(coice).toMatchObject({ series: 3, repeticoes: '10 cada braço', descansoSegundos: 60 })
+  })
+
+  it('não mexe no cardio, na prancha por tempo nem em 15 e 20 repetições', () => {
+    const forca = aplicarFase(peito.itens, 'forca')
+    expect(forca.at(-1)).toEqual(peito.itens.at(-1))
+    expect(forca.find((i) => i.exercicio === 'prancha-frontal')!.repeticoes).toBe('30 segundos')
+    const a = aplicarFase(buscarTreino('a-quadriceps-gluteo')!.itens, 'forca')
+    expect(a.find((i) => i.exercicio === 'panturrilha-no-leg-press')!.repeticoes).toBe('15')
   })
 })
 
 describe('variar o treino a cada fase', () => {
   it('na primeira rodada fica igual', () => {
     expect(variarTreino(peito.itens, 0)).toEqual(peito.itens)
+  })
+
+  it('nunca troca o exercício principal', () => {
+    for (let rodada = 1; rodada <= 6; rodada++) {
+      const variado = variarTreino(peito.itens, rodada)
+      peito.itens.forEach((item, i) => item.principal && expect(variado[i].exercicio).toBe(item.exercicio))
+    }
   })
 
   it('troca até 2 exercícios, do mesmo músculo, sem repetir no treino', () => {

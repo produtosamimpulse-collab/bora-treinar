@@ -120,4 +120,10 @@ export const REGIOES: Record<string, Regiao[]> = {
   'triceps-na-polia-com-barra-reta': ['punho'],
   'triceps-na-polia-com-barra-w': ['punho'],
   'triceps-unilateral-com-faixa-elastica': ['punho'],
+  'agachamento-bulgaro-no-smith': ['joelho'],
+  'crucifixo-inverso-com-halter': ['ombro'],
+  'desenvolvimento-no-smith': ['ombro'],
+  'panturrilha-no-leg-press': [],
+  'subida-no-step-com-halter': ['joelho'],
+  'terra-sumo-com-barra': ['lombar'],
 }

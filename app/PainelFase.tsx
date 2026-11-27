@@ -31,8 +31,8 @@ export default function PainelFase() {
         <p className="text-xs font-semibold uppercase tracking-widest text-foreground/60">Fase atual</p>
         <p className="mt-1 font-display text-2xl uppercase leading-none">{config.nome}</p>
         <p className="mt-1 text-xs text-foreground/70">
-          Semana {semana} de {config.semanas} · {config.series} x {config.repeticoes} · {config.esforco} · descanso{' '}
-          {config.descansoSegundos}s
+          Semana {semana} de {config.semanas} · principal {config.principal.series} x {config.principal.repeticoes} ·{' '}
+          {config.principal.esforco}
         </p>
         <div className="mt-3 flex gap-1">
           {Array.from({ length: config.semanas }, (_, i) => (

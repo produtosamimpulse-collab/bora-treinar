@@ -123,4 +123,10 @@ export const POSICIONAMENTO: Record<string, Posicionamento> = {
   'elevacao-de-pernas-suspensa': posicao('Pendurada na barra, ombros ativos. Sobe as pernas estendidas até a linha do quadril sem balançar o corpo, desce controlando.'),
   'crunch-na-polia': posicao('Ajoelhada de frente para a polia alta, corda ao lado da cabeça. Enrola o tronco levando as costelas ao quadril, quadril parado.'),
   'crunch-na-maquina': posicao('Costas no apoio e peito contra o acolchoado. Enrola o tronco à frente contraindo o abdômen, sem puxar com os braços.'),
+  'agachamento-bulgaro-no-smith': pes('Pé de trás apoiado no banco, pé da frente longe o bastante pro joelho não passar muito da ponta do pé. Desce reto, tronco levemente inclinado à frente.'),
+  'crucifixo-inverso-com-halter': bracos('Peito apoiado no banco inclinado, braço estendido com cotovelo levemente dobrado. Abre pro lado até a altura do ombro, sem girar o tronco.'),
+  'desenvolvimento-no-smith': bracos('Sentada com as costas no encosto, mãos um pouco mais abertas que os ombros. Desce a barra até a altura do queixo e empurra sem travar os cotovelos.'),
+  'panturrilha-no-leg-press': pes('Só a ponta dos pés na borda de baixo da plataforma, na largura do quadril. Joelhos estendidos sem travar, empurra na ponta e desce alongando.'),
+  'subida-no-step-com-halter': pes('Pé inteiro em cima do step, halter em cada mão. Sobe empurrando pelo calcanhar da perna de cima, sem dar impulso com a de baixo.'),
+  'terra-sumo-com-barra': pes('Pés bem afastados com as pontas pra fora, mãos na barra por dentro dos joelhos. Coluna reta, sobe empurrando o chão e contraindo o glúteo no fim.'),
 }

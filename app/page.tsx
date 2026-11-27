@@ -1,11 +1,11 @@
-import { ORDEM_LAIS, ORDEM_POR_PARTE, agruparTreinos, resumoDoTreino } from '@/lib/treinos-prontos'
+import { ORDEM_LAIS, ORDEM_SEMANA, agruparTreinos, resumoDoTreino } from '@/lib/treinos-prontos'
 import ListaTreinos from './ListaTreinos'
 import PainelFase from './PainelFase'
 
-function blocos(colecao: 'parte' | 'lais', ordem: string[]) {
+function blocos(colecao: 'semana' | 'lais', ordem: string[]) {
   return agruparTreinos(colecao, ordem).map((bloco) => ({
     grupo: bloco.grupo,
-    treinos: bloco.treinos.map((t) => ({ slug: t.slug, nome: t.nome, resumo: resumoDoTreino(t) })),
+    treinos: bloco.treinos.map((t) => ({ slug: t.slug, nome: t.nome, dia: t.dia, resumo: resumoDoTreino(t) })),
   }))
 }
 
@@ -19,7 +19,7 @@ export default function Home() {
       </header>
 
       <PainelFase />
-      <ListaTreinos porParte={blocos('parte', ORDEM_POR_PARTE)} lais={blocos('lais', ORDEM_LAIS)} />
+      <ListaTreinos semana={blocos('semana', ORDEM_SEMANA)} lais={blocos('lais', ORDEM_LAIS)} />
     </main>
   )
 }

@@ -4,33 +4,37 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { lerUltimoFeito, zerarDadosAntigos } from '@/app/treinos/progresso-local'
 
-type CartaoTreino = { slug: string; nome: string; resumo: string }
+type CartaoTreino = { slug: string; nome: string; dia?: string; resumo: string }
 type Bloco = { grupo: string; treinos: CartaoTreino[] }
 
 const ABAS = [
-  { id: 'parte', rotulo: 'Por parte do corpo' },
+  { id: 'semana', rotulo: 'Sua semana' },
   { id: 'lais', rotulo: 'Treinos da Laís' },
 ] as const
 
 type Aba = (typeof ABAS)[number]['id']
 
-export default function ListaTreinos({ porParte, lais }: { porParte: Bloco[]; lais: Bloco[] }) {
-  const [aba, setAba] = useState<Aba>('parte')
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+
+export default function ListaTreinos({ semana, lais }: { semana: Bloco[]; lais: Bloco[] }) {
+  const [aba, setAba] = useState<Aba>('semana')
+  const [hoje, setHoje] = useState<string | null>(null)
   const [feitos, setFeitos] = useState<Record<string, string>>({})
 
   useEffect(() => {
     zerarDadosAntigos()
-    const todos = [...porParte, ...lais].flatMap((bloco) => bloco.treinos)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHoje(DIAS[new Date().getDay()])
+    const todos = [...semana, ...lais].flatMap((bloco) => bloco.treinos)
     const lidos: Record<string, string> = {}
     for (const treino of todos) {
       const data = lerUltimoFeito(treino.slug)
       if (data) lidos[treino.slug] = data
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFeitos(lidos)
-  }, [porParte, lais])
+  }, [semana, lais])
 
-  const blocos = aba === 'parte' ? porParte : lais
+  const blocos = aba === 'semana' ? semana : lais
 
   return (
     <>
@@ -52,16 +56,23 @@ export default function ListaTreinos({ porParte, lais }: { porParte: Bloco[]; la
       <div className="space-y-8">
         {blocos.map((bloco) => (
           <section key={bloco.grupo}>
-            <h2 className="mb-3 font-display text-xl uppercase tracking-tight">{bloco.grupo}</h2>
+            {aba === 'lais' && <h2 className="mb-3 font-display text-xl uppercase tracking-tight">{bloco.grupo}</h2>}
             <ul className="grid gap-3 sm:grid-cols-2">
               {bloco.treinos.map((treino) => (
                 <li key={treino.slug}>
                   <Link
                     href={`/treinos/${treino.slug}`}
                     prefetch={false}
-                    className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 transition-transform active:scale-[0.98]"
+                    className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border bg-surface p-4 transition-transform active:scale-[0.98] ${
+                      treino.dia && treino.dia === hoje ? 'border-black' : 'border-border-subtle'
+                    }`}
                   >
                     <div>
+                      {treino.dia && (
+                        <p className="text-xs font-semibold uppercase tracking-widest text-foreground/60">
+                          {treino.dia === hoje ? `Hoje · ${treino.dia}` : treino.dia}
+                        </p>
+                      )}
                       <p className="text-sm font-semibold">{treino.nome}</p>
                       <p className="mt-0.5 text-xs text-foreground/60">
                         {treino.resumo}

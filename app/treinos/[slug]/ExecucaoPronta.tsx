@@ -32,7 +32,7 @@ import CartaoExercicio from './CartaoExercicio'
 type Item = ItemTreino & Exercicio
 type Descanso = { indice: number; restante: number }
 
-type Props = { slug: string; titulo: string; colecao: 'parte' | 'lais'; base: ItemTreino[] }
+type Props = { slug: string; titulo: string; colecao: 'semana' | 'lais'; base: ItemTreino[] }
 
 // Barra preta no topo do iPhone / tela de bloqueio durante o descanso.
 function atualizarMiniPlayer(info: { titulo: string; exercicio: string } | null) {
@@ -58,7 +58,7 @@ function lerKg(texto: string): number | null {
 }
 
 function montarTreino(base: ItemTreino[], colecao: Props['colecao'], estado: EstadoFase): Item[] {
-  const daFase = colecao === 'parte' ? variarTreino(aplicarFase(base, estado.fase), estado.rodada) : base
+  const daFase = colecao === 'semana' ? variarTreino(aplicarFase(base, estado.fase), estado.rodada) : base
   return evitarDor(daFase, estado.regioesDor).map((item) => ({ ...item, ...EXERCICIOS[item.exercicio] }))
 }
 
@@ -264,7 +264,7 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
         ← Treinos
       </Link>
       <h1 className="mt-2 break-words font-display text-3xl uppercase leading-tight">{titulo}</h1>
-      {colecao === 'parte' && (
+      {colecao === 'semana' && (
         <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-foreground/60">
           Fase {FASES[estado.fase].nome} · semana {semanaDaFase(estado, hojeLocal())} de {FASES[estado.fase].semanas}
         </p>
@@ -292,7 +292,7 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
             onTrocar={(exercicio) => trocar(indice, exercicio)}
             usaCarga={usaCarga(item)}
             carga={cargas[indice] ?? ''}
-            sugestao={sugerirCarga(anteriores[item.exercicio] ?? null, colecao === 'parte' ? estado.fase : 'volume')}
+            sugestao={sugerirCarga(anteriores[item.exercicio] ?? null, colecao === 'semana' ? estado.fase : 'volume')}
             onCarga={(texto) => setCargas({ ...cargas, [indice]: texto })}
             onCargaPronta={() => registrar(indice, Math.min(feitas[indice] ?? 0, item.series))}
           />
