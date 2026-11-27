@@ -49,6 +49,7 @@ export type EstadoFase = {
   fase: Fase
   inicio: string
   rodada: number
+  ciclo: number
   regioesDor: Regiao[]
 }
 
@@ -72,7 +73,7 @@ function diasEntre(inicio: string, hoje: string): number {
 }
 
 export function estadoInicial(hoje: string): EstadoFase {
-  return { fase: 'adaptacao', inicio: hoje, rodada: 0, regioesDor: [] }
+  return { fase: 'adaptacao', inicio: hoje, rodada: 0, ciclo: 0, regioesDor: [] }
 }
 
 export function semanaDaFase(estado: EstadoFase, hoje: string): number {
@@ -93,7 +94,8 @@ export function decidir(respostas: RespostasFase): Decisao {
 export function proximoEstado(estado: EstadoFase, respostas: RespostasFase, hoje: string): EstadoFase {
   const decisao = estado.fase === 'leve' ? 'avanca' : decidir(respostas)
   const fase = decisao === 'avanca' ? PROXIMA[estado.fase] : decisao === 'volta' ? ANTERIOR[estado.fase] : estado.fase
-  return { fase, inicio: hoje, rodada: estado.rodada + 1, regioesDor: respostas.dor }
+  const ciclo = estado.fase === 'leve' ? estado.ciclo + 1 : estado.ciclo
+  return { fase, inicio: hoje, rodada: estado.rodada + 1, ciclo, regioesDor: respostas.dor }
 }
 
 // A semana leve não tem perguntas: acabou, o próximo ciclo começa sozinho
@@ -151,6 +153,41 @@ export function variarTreino(itens: ItemTreino[], rodada: number): ItemTreino[] 
   }
 
   return resultado
+}
+
+// Variações de cada exercício principal, na ordem em que entram. Troca uma
+// vez por ciclo completo (depois de cada semana leve, umas 9 semanas), como
+// o personal faz: tempo suficiente pra carga subir no mesmo movimento e
+// depois um estímulo novo. Se a variação da vez já estiver no treino, pula
+// pra próxima.
+export const VARIACOES_PRINCIPAIS: Record<string, string[]> = {
+  'agachamento-no-smith': ['agachamento-no-smith', 'agachamento-hack-na-maquina', 'agachamento-livre'],
+  'leg-press-45': ['leg-press-45', 'agachamento-na-polia-baixa'],
+  'puxada-frontal': ['puxada-frontal', 'puxada-na-polia', 'puxada-fechada-na-barra-reta'],
+  'remada-sentada-na-polia': ['remada-sentada-na-polia', 'remada-curvada-com-halteres', 'remada-cavalinho'],
+  'stiff-com-halteres': ['stiff-com-halteres', 'terra-romeno-com-barra', 'terra-romeno-unilateral-com-halter'],
+  'supino-reto-com-halteres': ['supino-reto-com-halteres', 'supino-reto-com-barra', 'supino-na-polia'],
+  'terra-sumo-com-barra': ['terra-sumo-com-barra', 'agachamento-sumo-com-halter'],
+  'puxada-aberta-na-barra-reta': ['puxada-aberta-na-barra-reta', 'puxada-frontal', 'puxada-na-polia'],
+  'supino-reto-com-barra': ['supino-reto-com-barra', 'supino-inclinado-com-halteres', 'supino-reto-com-halteres'],
+}
+
+export function variarPrincipais(itens: ItemTreino[], ciclo: number): ItemTreino[] {
+  if (ciclo <= 0) return itens
+  const usados = itens.map((item) => item.exercicio)
+  return itens.map((item) => {
+    const variacoes = VARIACOES_PRINCIPAIS[item.exercicio]
+    if (!item.principal || !variacoes) return item
+    for (let passo = 0; passo < variacoes.length; passo++) {
+      const candidato = variacoes[(ciclo + passo) % variacoes.length]
+      if (candidato === item.exercicio) return item
+      if (!usados.includes(candidato)) {
+        usados.push(candidato)
+        return { ...item, exercicio: candidato }
+      }
+    }
+    return item
+  })
 }
 
 export function forcaRegiao(exercicio: string, regioes: Regiao[]): boolean {

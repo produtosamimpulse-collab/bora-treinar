@@ -14,6 +14,7 @@ import {
   semanaDaFase,
   sugerirCarga,
   usaCarga,
+  variarPrincipais,
   variarTreino,
   type EstadoFase,
 } from '@/lib/treinos-prontos/periodizacao'
@@ -58,7 +59,8 @@ function lerKg(texto: string): number | null {
 }
 
 function montarTreino(base: ItemTreino[], colecao: Props['colecao'], estado: EstadoFase): Item[] {
-  const daFase = colecao === 'semana' ? variarTreino(aplicarFase(base, estado.fase), estado.rodada) : base
+  const daFase =
+    colecao === 'semana' ? variarTreino(variarPrincipais(aplicarFase(base, estado.fase), estado.ciclo), estado.rodada) : base
   return evitarDor(daFase, estado.regioesDor).map((item) => ({ ...item, ...EXERCICIOS[item.exercicio] }))
 }
 

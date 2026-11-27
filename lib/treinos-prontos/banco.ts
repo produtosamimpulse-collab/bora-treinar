@@ -6,10 +6,10 @@ export function hojeLocal(): string {
   return new Date().toLocaleDateString('sv-SE')
 }
 
-type LinhaFase = { fase: EstadoFase['fase']; inicio: string; rodada: number; regioes_dor: string[] }
+type LinhaFase = { fase: EstadoFase['fase']; inicio: string; rodada: number; ciclo: number; regioes_dor: string[] }
 
 function deLinha(linha: LinhaFase): EstadoFase {
-  return { fase: linha.fase, inicio: linha.inicio, rodada: linha.rodada, regioesDor: linha.regioes_dor as Regiao[] }
+  return { fase: linha.fase, inicio: linha.inicio, rodada: linha.rodada, ciclo: linha.ciclo ?? 0, regioesDor: linha.regioes_dor as Regiao[] }
 }
 
 async function usuarioId(): Promise<string | null> {
@@ -27,6 +27,7 @@ export async function salvarFase(estado: EstadoFase): Promise<void> {
     fase: estado.fase,
     inicio: estado.inicio,
     rodada: estado.rodada,
+    ciclo: estado.ciclo,
     regioes_dor: estado.regioesDor,
     updated_at: new Date().toISOString(),
   })
@@ -40,7 +41,7 @@ export async function carregarFase(): Promise<EstadoFase> {
   const supabase = createBrowserSupabaseClient()
   const { data, error } = await supabase
     .from('bt_fase')
-    .select('fase, inicio, rodada, regioes_dor')
+    .select('fase, inicio, rodada, ciclo, regioes_dor')
     .maybeSingle<LinhaFase>()
   if (error) throw new Error(error.message)
 

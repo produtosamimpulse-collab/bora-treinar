@@ -12,7 +12,9 @@ import {
   proximoEstado,
   semanaDaFase,
   sugerirCarga,
+  variarPrincipais,
   variarTreino,
+  VARIACOES_PRINCIPAIS,
   type RespostasFase,
 } from './periodizacao'
 
@@ -53,11 +55,12 @@ describe('fases', () => {
     estado = passarSemanaLeve(estado, '2026-04-08')
     expect(estado.fase).toBe('volume')
     expect(estado.rodada).toBe(4)
+    expect(estado.ciclo).toBe(1)
     expect(estado.inicio).toBe('2026-04-08')
   })
 
   it('com dor volta uma fase e guarda a região', () => {
-    const estado = { fase: 'forca' as const, inicio: '2026-01-01', rodada: 2, regioesDor: [] }
+    const estado = { fase: 'forca' as const, inicio: '2026-01-01', rodada: 2, ciclo: 0, regioesDor: [] }
     const novo = proximoEstado(estado, { dor: ['ombro'], peso: 'no-ponto', dias: 'bem' }, '2026-02-01')
     expect(novo.fase).toBe('volume')
     expect(novo.regioesDor).toEqual(['ombro'])
@@ -157,5 +160,41 @@ describe('sugestão de carga', () => {
 
   it('semana leve: usa menos', () => {
     expect(sugerirCarga({ cargaKg: 20, completou: true }, 'leve')).toBe('Da última vez: 20 kg. Semana leve, use menos.')
+  })
+})
+
+describe('troca do exercício principal a cada ciclo', () => {
+  const semana = TODOS_OS_TREINOS.filter((t) => t.colecao === 'semana')
+
+  it('no primeiro ciclo fica o original', () => {
+    for (const t of semana) expect(variarPrincipais(t.itens, 0)).toBe(t.itens)
+  })
+
+  it('a cada ciclo o principal vira outra variação do mesmo músculo, sem repetir no treino', () => {
+    const a = buscarTreino('a-quadriceps-gluteo')!
+    expect(variarPrincipais(a.itens, 1)[0].exercicio).toBe('agachamento-hack-na-maquina')
+    expect(variarPrincipais(a.itens, 2)[0].exercicio).toBe('agachamento-livre')
+    expect(variarPrincipais(a.itens, 3)[0].exercicio).toBe('agachamento-no-smith')
+    for (const t of semana) {
+      for (let ciclo = 1; ciclo <= 6; ciclo++) {
+        const variado = variarPrincipais(t.itens, ciclo)
+        const nomes = variado.map((i) => i.exercicio)
+        expect(new Set(nomes).size, `${t.slug} ciclo ${ciclo}`).toBe(nomes.length)
+        variado.forEach((item, i) => {
+          expect(EXERCICIOS[item.exercicio].grupo === EXERCICIOS[t.itens[i].exercicio].grupo || item.exercicio === 'agachamento-sumo-com-halter').toBe(true)
+          if (!t.itens[i].principal) expect(item).toBe(t.itens[i])
+        })
+      }
+    }
+  })
+
+  it('pula a variação que já está no treino', () => {
+    const d = buscarTreino('d-peito-ombro-triceps')!
+    const nomes = variarPrincipais(d.itens, 2).map((i) => i.exercicio)
+    expect(nomes.filter((n) => n === 'supino-inclinado-com-halteres')).toHaveLength(1)
+  })
+
+  it('toda variação existe no catálogo', () => {
+    for (const lista of Object.values(VARIACOES_PRINCIPAIS)) for (const s of lista) expect(EXERCICIOS[s], s).toBeDefined()
   })
 })

@@ -28,7 +28,7 @@ export default function PainelFase() {
   return (
     <section className="mb-6 space-y-3">
       <div className="rounded-2xl border border-border-subtle bg-surface p-4">
-        <p className="text-xs font-semibold uppercase tracking-widest text-foreground/60">Fase atual</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-foreground/60">Ciclo {estado.ciclo + 1} · fase atual</p>
         <p className="mt-1 font-display text-2xl uppercase leading-none">{config.nome}</p>
         <p className="mt-1 text-xs text-foreground/70">
           Semana {semana} de {config.semanas} · principal {config.principal.series} x {config.principal.repeticoes} ·{' '}
