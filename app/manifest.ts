@@ -4,8 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Bora Treinar!',
     short_name: 'Bora Treinar!',
-    description: 'Seu personal trainer com IA',
-    start_url: '/plano',
+    description: 'Seus treinos com fases e evolução',
+    start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#c8ff00',
