@@ -37,16 +37,30 @@ export function lerUltimoFeito(slug: string): string | null {
   }
 }
 
-export function lerTrocas(slug: string): Record<number, string> {
+export function lerTrocas(chave: string): Record<number, string> {
   try {
-    return JSON.parse(localStorage.getItem(`bt:trocas:${slug}`) ?? '{}')
+    return JSON.parse(localStorage.getItem(`bt:trocas:${chave}`) ?? '{}')
   } catch {
     return {}
   }
 }
 
-export function salvarTrocas(slug: string, trocas: Record<number, string>): void {
+export function salvarTrocas(chave: string, trocas: Record<number, string>): void {
   try {
-    localStorage.setItem(`bt:trocas:${slug}`, JSON.stringify(trocas))
+    localStorage.setItem(`bt:trocas:${chave}`, JSON.stringify(trocas))
   } catch {}
+}
+
+export function marcarUltimoTreino(slug: string, titulo: string): void {
+  try {
+    localStorage.setItem('bt:ultimo', JSON.stringify({ slug, titulo }))
+  } catch {}
+}
+
+export function lerUltimoTreino(): { slug: string; titulo: string } | null {
+  try {
+    return JSON.parse(localStorage.getItem('bt:ultimo') ?? 'null')
+  } catch {
+    return null
+  }
 }

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { EXERCICIOS, TODOS_OS_TREINOS, buscarTreino } from '@/lib/treinos-prontos'
+import { TODOS_OS_TREINOS, buscarTreino } from '@/lib/treinos-prontos'
 import ExecucaoPronta from './ExecucaoPronta'
 
 export function generateStaticParams() {
@@ -15,7 +15,6 @@ export default async function TreinoProntoPage({ params }: { params: Promise<{ s
   }
 
   const titulo = treino.colecao === 'lais' ? `${treino.grupo} · ${treino.nome}` : treino.nome
-  const itens = treino.itens.map((item) => ({ ...item, ...EXERCICIOS[item.exercicio] }))
-
-  return <ExecucaoPronta slug={treino.slug} titulo={titulo} itens={itens} />
+  
+  return <ExecucaoPronta slug={treino.slug} titulo={titulo} colecao={treino.colecao} base={treino.itens} />
 }

@@ -1,20 +1,74 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import Confetti from '@/app/components/Confetti'
 import BonecasDancando from '@/app/components/BonecasDancando'
 import { EXERCICIOS, type Exercicio, type ItemTreino } from '@/lib/treinos-prontos'
 import { opcoesDeTroca } from '@/lib/treinos-prontos/trocas'
-import { lerSeriesFeitas, lerTrocas, marcarFeito, salvarSeriesFeitas, salvarTrocas } from '../progresso-local'
+import {
+  FASES,
+  aplicarFase,
+  estadoInicial,
+  evitarDor,
+  semanaDaFase,
+  sugerirCarga,
+  usaCarga,
+  variarTreino,
+  type EstadoFase,
+} from '@/lib/treinos-prontos/periodizacao'
+import { carregarCargas, carregarFase, hojeLocal, salvarCarga, type UltimaCarga } from '@/lib/treinos-prontos/banco'
+import {
+  lerSeriesFeitas,
+  lerTrocas,
+  marcarFeito,
+  marcarUltimoTreino,
+  salvarSeriesFeitas,
+  salvarTrocas,
+} from '../progresso-local'
 import CartaoExercicio from './CartaoExercicio'
 
 type Item = ItemTreino & Exercicio
 type Descanso = { indice: number; restante: number }
 
-export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slug: string; titulo: string; itens: Item[] }) {
+type Props = { slug: string; titulo: string; colecao: 'parte' | 'lais'; base: ItemTreino[] }
+
+// Barra preta no topo do iPhone / tela de bloqueio durante o descanso.
+function atualizarMiniPlayer(info: { titulo: string; exercicio: string } | null) {
+  if (!('mediaSession' in navigator)) return
+  const sessao = navigator.mediaSession
+  if (!info) {
+    sessao.playbackState = 'none'
+    sessao.metadata = null
+    return
+  }
+  sessao.metadata = new MediaMetadata({
+    title: info.titulo,
+    artist: info.exercicio,
+    album: 'Bora Treinar!',
+    artwork: [{ src: '/icon-512.jpg', sizes: '512x512', type: 'image/jpeg' }],
+  })
+  sessao.playbackState = 'playing'
+}
+
+function lerKg(texto: string): number | null {
+  const valor = Number(texto.replace(',', '.'))
+  return texto.trim() !== '' && Number.isFinite(valor) && valor > 0 ? valor : null
+}
+
+function montarTreino(base: ItemTreino[], colecao: Props['colecao'], estado: EstadoFase): Item[] {
+  const daFase = colecao === 'parte' ? variarTreino(aplicarFase(base, estado.fase), estado.rodada) : base
+  return evitarDor(daFase, estado.regioesDor).map((item) => ({ ...item, ...EXERCICIOS[item.exercicio] }))
+}
+
+export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
+  const [estado, setEstado] = useState<EstadoFase | null>(null)
   const [feitas, setFeitas] = useState<Record<number, number>>({})
   const [trocas, setTrocas] = useState<Record<number, string>>({})
+  const [cargas, setCargas] = useState<Record<number, string>>({})
+  const [anteriores, setAnteriores] = useState<Record<string, UltimaCarga>>({})
+  const originais = useMemo(() => (estado ? montarTreino(base, colecao, estado) : []), [base, colecao, estado])
+  const chaveTrocas = estado ? `${slug}:${estado.rodada}` : slug
   const itens: Item[] = originais.map((item, i) => {
     const troca = trocas[i]
     return troca && EXERCICIOS[troca] ? { ...item, exercicio: troca, ...EXERCICIOS[troca] } : item
@@ -26,8 +80,42 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFeitas(lerSeriesFeitas(slug))
-    setTrocas(lerTrocas(slug))
-  }, [slug])
+    marcarUltimoTreino(slug, titulo)
+    carregarFase()
+      .catch(() => estadoInicial(hojeLocal()))
+      .then((lido) => {
+        setEstado(lido)
+        setTrocas(lerTrocas(`${slug}:${lido.rodada}`))
+      })
+  }, [slug, titulo])
+
+  const nomesExercicios = itens.map((item) => item.exercicio).join('|')
+  useEffect(() => {
+    if (!nomesExercicios) return
+    const lista = nomesExercicios.split('|')
+    carregarCargas(slug, lista)
+      .then(({ anteriores: antes, hoje }) => {
+        setAnteriores(antes)
+        const preenchidas: Record<number, string> = {}
+        lista.forEach((exercicio, i) => {
+          if (hoje[exercicio] != null) preenchidas[i] = String(hoje[exercicio]).replace('.', ',')
+        })
+        setCargas(preenchidas)
+      })
+      .catch(() => {})
+  }, [slug, nomesExercicios])
+
+  function registrar(indice: number, seriesFeitas: number, texto = cargas[indice] ?? '') {
+    const item = itens[indice]
+    if (!item || !usaCarga(item)) return
+    salvarCarga({
+      slug,
+      exercicio: item.exercicio,
+      cargaKg: lerKg(texto),
+      seriesFeitas,
+      seriesPrevistas: item.series,
+    }).catch(() => {})
+  }
 
   // Encerra o descanso quando o tempo acaba sozinho: toca o alarme (troca a
   // fonte do MESMO áudio que já estava tocando o silêncio, pra o iPhone
@@ -76,10 +164,7 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
     if (!descanso) {
       const a = audioRef.current
       if (a && a.src.endsWith('/silence.wav')) a.pause()
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.playbackState = 'none'
-        navigator.mediaSession.metadata = null
-      }
+      atualizarMiniPlayer(null)
       return
     }
 
@@ -90,15 +175,7 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
     }
     a?.play().catch(() => {})
 
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: `Descanso: ${descanso.restante}s`,
-        artist: itens[descanso.indice]?.nome ?? '',
-        album: 'Bora Treinar!',
-        artwork: [{ src: '/icon-512.jpg', sizes: '512x512', type: 'image/jpeg' }],
-      })
-      navigator.mediaSession.playbackState = 'playing'
-    }
+    atualizarMiniPlayer({ titulo: `Descanso: ${descanso.restante}s`, exercicio: itens[descanso.indice]?.nome ?? '' })
 
     const timeout = setTimeout(() => {
       if (descanso.restante <= 1) fecharDescanso(true)
@@ -116,10 +193,11 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
     if (exercicio && exercicio !== originais[indice].exercicio) proximas[indice] = exercicio
     else delete proximas[indice]
     setTrocas(proximas)
-    salvarTrocas(slug, proximas)
+    salvarTrocas(chaveTrocas, proximas)
     const zeradas = { ...feitas, [indice]: 0 }
     setFeitas(zeradas)
     salvarSeriesFeitas(slug, zeradas)
+    setCargas({ ...cargas, [indice]: '' })
   }
 
   function concluir() {
@@ -135,6 +213,7 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
     const proximas = { ...feitas, [indice]: nova }
     setFeitas(proximas)
     salvarSeriesFeitas(slug, proximas)
+    registrar(indice, Math.min(nova, item.series))
 
     if (nova <= atual) return
     const tudoFeito = itens.every((it, i) => (proximas[i] ?? 0) >= it.series)
@@ -143,6 +222,18 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
       return
     }
     setDescanso(nova < item.series && item.descansoSegundos > 0 ? { indice, restante: item.descansoSegundos } : null)
+  }
+
+  if (!estado) {
+    return (
+      <main className="mx-auto min-h-dvh w-full max-w-3xl bg-background px-4 pt-6 text-foreground sm:px-8">
+        <Link href="/" className="text-xs text-foreground/60 underline underline-offset-4">
+          ← Treinos
+        </Link>
+        <h1 className="mt-2 break-words font-display text-3xl uppercase leading-tight">{titulo}</h1>
+        <p className="mt-6 text-sm text-foreground/60">Carregando…</p>
+      </main>
+    )
   }
 
   if (concluido) {
@@ -171,6 +262,11 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
         ← Treinos
       </Link>
       <h1 className="mt-2 break-words font-display text-3xl uppercase leading-tight">{titulo}</h1>
+      {colecao === 'parte' && (
+        <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-foreground/60">
+          Fase {FASES[estado.fase].nome} · semana {semanaDaFase(estado, hojeLocal())} de {FASES[estado.fase].semanas}
+        </p>
+      )}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface">
         <div
           className="h-full rounded-full bg-brand transition-all"
@@ -192,6 +288,11 @@ export default function ExecucaoPronta({ slug, titulo, itens: originais }: { slu
             opcoes={opcoesDeTroca(item.exercicio, itens.map((o) => o.exercicio))}
             trocado={Boolean(trocas[indice])}
             onTrocar={(exercicio) => trocar(indice, exercicio)}
+            usaCarga={usaCarga(item)}
+            carga={cargas[indice] ?? ''}
+            sugestao={sugerirCarga(anteriores[item.exercicio] ?? null, colecao === 'parte' ? estado.fase : 'volume')}
+            onCarga={(texto) => setCargas({ ...cargas, [indice]: texto })}
+            onCargaPronta={() => registrar(indice, Math.min(feitas[indice] ?? 0, item.series))}
           />
         ))}
       </ol>

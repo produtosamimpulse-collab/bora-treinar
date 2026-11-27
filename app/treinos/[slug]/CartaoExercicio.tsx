@@ -12,6 +12,11 @@ type Props = {
   opcoes: string[]
   trocado: boolean
   onTrocar: (exercicio: string | null) => void
+  usaCarga: boolean
+  carga: string
+  sugestao: string | null
+  onCarga: (texto: string) => void
+  onCargaPronta: () => void
 }
 
 function prescricao(item: ItemTreino): string {
@@ -22,7 +27,20 @@ function prescricao(item: ItemTreino): string {
   return partes.join(' · ')
 }
 
-export default function CartaoExercicio({ item, feitas, parceiro, onSerie, opcoes, trocado, onTrocar }: Props) {
+export default function CartaoExercicio({
+  item,
+  feitas,
+  parceiro,
+  onSerie,
+  opcoes,
+  trocado,
+  onTrocar,
+  usaCarga,
+  carga,
+  sugestao,
+  onCarga,
+  onCargaPronta,
+}: Props) {
   const [ampliado, setAmpliado] = useState(false)
   const [trocando, setTrocando] = useState(false)
   const pronto = feitas >= item.series
@@ -115,6 +133,25 @@ export default function CartaoExercicio({ item, feitas, parceiro, onSerie, opcoe
       {ampliado && item.midia && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.midia} alt={item.nome} className="mt-3 w-full rounded-xl bg-white object-contain" />
+      )}
+
+      {usaCarga && (
+        <div className="mt-4">
+          <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-foreground/70">
+            Carga
+            <input
+              type="text"
+              inputMode="decimal"
+              value={carga}
+              onChange={(e) => onCarga(e.target.value.replace(/[^\d,]/g, ''))}
+              onBlur={onCargaPronta}
+              placeholder="0"
+              className="min-h-11 w-20 rounded-xl border border-border-subtle bg-background px-3 text-center text-base font-semibold normal-case text-foreground"
+            />
+            kg
+          </label>
+          {sugestao && <p className="mt-1 text-xs text-foreground/60">{sugestao}</p>}
+        </div>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
