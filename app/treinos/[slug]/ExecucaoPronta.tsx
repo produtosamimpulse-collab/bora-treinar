@@ -81,6 +81,13 @@ export default function ExecucaoPronta({ slug, titulo, colecao, base }: Props) {
   const [concluido, setConcluido] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
 
+  // 'ambient' mistura o som do app com a música do celular (Spotify etc.)
+  // em vez de pausar ela. Safari 16.4+; nos outros navegadores não existe.
+  useEffect(() => {
+    const sessao = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (sessao) sessao.type = 'ambient'
+  }, [])
+
   useEffect(() => {
     zerarDadosAntigos()
     // eslint-disable-next-line react-hooks/set-state-in-effect
